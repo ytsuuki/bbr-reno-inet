@@ -936,6 +936,18 @@ void TcpSackRexmitQueue::resetSackedBit()
         return;
     }
 
+    // Updated scoreboard: clear sacked flags and keep m_sackedOut and the
+    // RACK time index consistent (unsacked regions are RACK candidates again).
+    for (auto& elem : rexmitMap) {
+        Region& region = elem.second;
+        if (region.sacked) {
+            unindexRackRegion(region);
+            m_sackedOut -= region.endSeqNum - region.beginSeqNum;
+            region.sacked = false;
+            indexRackRegion(region);
+        }
+    }
+
 //    for (auto& elem : rexmitMap){
 //        if(elem.second.sacked){
 //            m_sackedOut -= elem.second.endSeqNum - elem.second.beginSeqNum;
@@ -954,6 +966,19 @@ void TcpSackRexmitQueue::resetRexmittedBit()
         for (auto& elem : rexmitQueue)
             elem.rexmitted = false;
         return;
+    }
+
+    // Updated scoreboard: clear rexmitted flags so that segments whose
+    // retransmission was itself lost are sent again after an RTO.
+    // everRetransmitted is history for RACK and is intentionally kept.
+    for (auto& elem : rexmitMap) {
+        Region& region = elem.second;
+        if (region.rexmitted) {
+            unindexRackRegion(region);
+            m_retrans -= region.endSeqNum - region.beginSeqNum;
+            region.rexmitted = false;
+            indexRackRegion(region);
+        }
     }
 
 //    for (auto& elem : rexmitMap){

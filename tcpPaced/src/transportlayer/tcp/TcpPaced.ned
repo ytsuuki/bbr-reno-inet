@@ -23,4 +23,5 @@ simple TcpPaced extends Tcp
         @class("inet::tcp::TcpPaced");
         
         double throughputInterval @unit(s) = default(1s);
+        updatedSackEnabled = default(true); // paced TCP / RACK require the updated SACK scoreboard
 }

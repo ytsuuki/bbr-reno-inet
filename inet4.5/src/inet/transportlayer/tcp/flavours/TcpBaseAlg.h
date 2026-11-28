@@ -60,6 +60,13 @@ class INET_API TcpBaseAlg : public TcpAlgorithm
     /** @name Process REXMIT, PERSIST, DELAYED-ACK and KEEP-ALIVE timers */
     //@{
     virtual void processRexmitTimer(TcpEventCode& event);
+
+    /**
+     * Whether processRexmitTimer() clears the SACK scoreboard's sacked and
+     * rexmitted flags (RFC 2018 / stock INET behaviour). Flavours that run
+     * their own RTO scoreboard handling (e.g. paced TCP with RACK) return false.
+     */
+    virtual bool resetSackScoreboardOnRto() const { return true; }
     virtual void processPersistTimer(TcpEventCode& event);
     virtual void processDelayedAckTimer(TcpEventCode& event);
     virtual void processKeepAliveTimer(TcpEventCode& event);
