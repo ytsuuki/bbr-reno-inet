@@ -91,6 +91,9 @@ class TcpPacedFamily : public TcpTahoeRenoFamily
     virtual void setRecoveryCongestionWindow();
 
     virtual void processRexmitTimer(TcpEventCode& event) override;
+
+    /** Paced TCP handles the scoreboard on RTO itself via setAllSackedLost(). */
+    virtual bool resetSackScoreboardOnRto() const override { return false; }
 };
 
 } // namespace tcp

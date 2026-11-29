@@ -190,7 +190,7 @@ simple Tcp like ITcp
         bool limitedTransmitEnabled = default(false); // Limited Transmit algorithm (RFC 3042) enabled/disabled (can be used for TcpReno/TcpTahoe/TcpNewReno/TcpNoCongestionControl)
         bool increasedIWEnabled = default(false); // Increased Initial Window (RFC 3390) enabled/disabled
         bool sackSupport = default(false); // Selective Acknowledgment (RFC 2018, 2883, 3517) support (header option) (SACK will be enabled for a connection if both endpoints support it)
-        bool updatedSackEnabled = default(true); // updated SACK scoreboard/loss accounting enabled/disabled
+        bool updatedSackEnabled = default(false); // updated SACK scoreboard/loss accounting (designed for paced TCP + RACK; TcpPaced overrides the default to true). Plain Tcp uses the stock RFC 3517 scoreboard.
         bool pacingEnabled = default(true); // pacing support enabled/disabled for paced TCP connections
         bool rackEnabled = default(true); // RACK loss detection enabled/disabled for paced TCP connections
         bool windowScalingSupport = default(false); // Window Scale (RFC 1323) support (header option) (WS will be enabled for a connection if both endpoints support it)

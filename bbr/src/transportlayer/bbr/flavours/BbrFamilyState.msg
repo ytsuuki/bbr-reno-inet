@@ -48,6 +48,7 @@ struct BbrFamilyStateVariables extends TcpTahoeRenoFamilyStateVariables
     double m_cwndGainProbeRTT = 1.0; //newly added
     uint32_t m_initialCwndMss = 4; //newly added
     uint32_t m_sendQuantumMss = 1; //newly added
+    uint32_t m_minPipeCwndMss = 4; //newly added
     
     
     simtime_t m_minRtt = SIMTIME_MAX;

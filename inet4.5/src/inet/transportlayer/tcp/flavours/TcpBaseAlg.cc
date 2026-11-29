@@ -228,8 +228,10 @@ void TcpBaseAlg::processRexmitTimer(TcpEventCode& event)
 
     // if sacked_enabled reset sack related flags
     if (state->sack_enabled) {
-        conn->rexmitQueue->resetSackedBit();
-        conn->rexmitQueue->resetRexmittedBit();
+        if (resetSackScoreboardOnRto()) {
+            conn->rexmitQueue->resetSackedBit();
+            conn->rexmitQueue->resetRexmittedBit();
+        }
 
         // RFC 3517, page 8: "If an RTO occurs during loss recovery as specified in this document,
         // RecoveryPoint MUST be set to HighData.  Further, the new value of

@@ -89,6 +89,7 @@ void BbrFlavour::readParameters()//newly added
     state->m_cwndGainProbeRTT     = getD("bbrCwndGainProbeRtt",  state->m_cwndGainProbeRTT);
     state->m_initialCwndMss       = getI("bbrInitialCwndMss",    state->m_initialCwndMss);
     state->m_sendQuantumMss       = getI("bbrSendQuantumMss",    state->m_sendQuantumMss);
+    state->m_minPipeCwndMss       = getI("bbrMinPipeCwndMss",    state->m_minPipeCwndMss);
     state->m_bandwidthWindowLength= getI("bbrBwWindowRounds",    state->m_bandwidthWindowLength);
     state->m_probeRttDuration     = SimTime(getD("bbrProbeRttDuration", state->m_probeRttDuration.dbl()));
     state->m_minRttFilterLen      = SimTime(getD("bbrMinRttFilterLen",  state->m_minRttFilterLen.dbl()));
@@ -98,6 +99,7 @@ void BbrFlavour::readParameters()//newly added
             << " cwndGain=" << state->m_cwndGainProbeBW
             << " initialCwndMss=" << state->m_initialCwndMss
             << " sendQuantumMss=" << state->m_sendQuantumMss
+            << " minPipeCwndMss=" << state->m_minPipeCwndMss
             << " probeRttDuration=" << state->m_probeRttDuration
             << " bwWindowRounds=" << state->m_bandwidthWindowLength << "\n";
 }
@@ -118,7 +120,7 @@ void BbrFlavour::established(bool active)
         state->m_priorCwnd = state->snd_cwnd;
         recalculateSlowStartThreshold();
         state->m_targetCWnd = state->snd_cwnd;
-        state->m_minPipeCwnd = 4 * state->m_sendQuantum * state->m_segmentSize;//modified
+        state->m_minPipeCwnd = state->m_minPipeCwndMss * state->m_segmentSize;//modified
         state->m_sendQuantum = state->m_sendQuantumMss * state->m_segmentSize;//modified
 
         initRoundCounting();
