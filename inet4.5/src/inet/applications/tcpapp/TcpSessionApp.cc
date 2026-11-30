@@ -106,12 +106,6 @@ void TcpSessionApp::sendData()
     EV_INFO << "sending data with " << numBytes << " bytes\n";
     sendPacket(createDataPacket(numBytes));
 
-    int ci = -1;
-
-    while (++ci < (int)commands.size()) {
-        const Command& cmd = commands[ci];
-    }
-
     if (++commandIndex < (int)commands.size()) {
         simtime_t tSend = commands[commandIndex].tSend;
         scheduleAt(std::max(tSend, simTime()), timeoutMsg);
