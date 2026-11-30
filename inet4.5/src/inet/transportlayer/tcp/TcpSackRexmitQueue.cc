@@ -1067,14 +1067,14 @@ uint32_t TcpSackRexmitQueue::getAmountOfSackedBytes(uint32_t fromSeqNum)// const
 //    }
     auto iter = rexmitMap.upper_bound(fromSeqNum);
 
+    // Walk the whole map: the earlier version stopped at a hard-coded
+    // 3*1448 bytes, which truncates the result for a 1460-byte MSS and
+    // makes the callers compare a short value against dupthresh*snd_mss.
     while (iter != rexmitMap.end()) {
         if (iter->second.sacked){
             bytes += (iter->first - iter->second.beginSeqNum);
         }
 
-        if(bytes >= (1448*3)){
-            break;
-        }
         iter++;
     }
 

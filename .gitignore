@@ -2,6 +2,8 @@ out/
 results/
 .settings/
 bin/
+!inet4.5/bin/
+!inet4.5/bin/**
 *.so
 *.o
 *.a
