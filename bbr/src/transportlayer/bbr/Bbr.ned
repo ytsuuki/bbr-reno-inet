@@ -28,6 +28,12 @@ simple Bbr extends TcpPaced
         double bbrCwndGainProbeRtt = default(1.0);
         int    bbrInitialCwndMss = default(4);
         int    bbrMinPipeCwndMss = default(4);
+
+        // Diagnostic only: advances the per-connection RNG that selects the
+        // initial PROBE_BW gain-cycle phase. The phase is normally derived from
+        // the connection path and socket id, so it does NOT change with the
+        // OMNeT++ seed-set; this parameter lets a run sweep it explicitly.
+        int    bbrCyclePhaseSeed = default(0);
         int    bbrSendQuantumMss = default(1);
         int    bbrBwWindowRounds = default(10);
         double bbrProbeRttDuration @unit(s) = default(0.2s);

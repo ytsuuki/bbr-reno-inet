@@ -110,6 +110,15 @@ void BbrFlavour::established(bool active)
     if(!state->m_isInitialized){
         // Keep probe phase randomness reproducible while separating flows.
         gen.seed(makeDeterministicConnectionSeed(conn));
+        // The seed above depends only on the connection path and socket id, so the
+        // initial PROBE_BW gain-cycle phase is the same in every run and does not
+        // follow the OMNeT++ seed-set. bbrCyclePhaseSeed lets a run explicitly
+        // advance the generator so that the phase can be swept.
+        const int cyclePhaseSeed = (conn->getTcpMain() != nullptr &&
+                                    conn->getTcpMain()->hasPar("bbrCyclePhaseSeed"))
+                ? (int)conn->getTcpMain()->par("bbrCyclePhaseSeed").intValue() : 0;
+        for (int i = 0; i < cyclePhaseSeed; i++)
+            (void)gen();
         dynamic_cast<BbrConnection*>(conn)->changeIntersendingTime(0.0000001); //do not pace intial packets as RTT is unknown
 
         state->snd_cwnd = state->m_initialCwndMss * state->snd_mss; // RFC 2001  newly modified
