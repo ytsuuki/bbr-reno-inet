@@ -401,20 +401,28 @@ void TcpSackRexmitQueue::enqueueSentData(uint32_t fromSeqNum, uint32_t toSeqNum)
         if (fromSeqNum != toSeqNum) { //rarely called? this is called if the block does not exist AND fromSeqNum is not the end of the current queue
             EV_TRACE << "Splitting retransmission region at " << toSeqNum << "\n";
             bool beforeEnd = (iter != rexmitMap.end());
+            const bool parentRexmitted = beforeEnd && iter->second.rexmitted;
             //ASSERT(i == rexmitQueue.end() || seqLess(i->beginSeqNum, toSeqNum));
             ASSERT(iter == rexmitMap.end() || seqLess(iter->second.beginSeqNum, toSeqNum));
 
             region.beginSeqNum = fromSeqNum;
             region.endSeqNum = toSeqNum;
             region.sacked = beforeEnd ? iter->second.sacked : false; //splitting so must have same sack as previous block
-            region.rexmitted = beforeEnd;
-            region.everRetransmitted = beforeEnd;
-
-//            if(region.rexmitted == true){
-//                region.lost = false;
-//            }
+            region.rexmitted = parentRexmitted;
+            region.everRetransmitted = parentRexmitted;
+            region.lost = false;
+            // Account for the bytes of this sub-region in the retransmission
+            // counter. The previous code set rexmitted=true without adding the
+            // bytes, so a later SACK/ACK/IsLost subtracted them and underflowed
+            // m_retrans (uint32), which made getInFlight() explode and the
+            // sender stop sending. If the parent was already rexmitted the bytes
+            // are already counted, so only newly-retransmitted bytes are added.
+            if (region.rexmitted && !parentRexmitted)
+                m_retrans += toSeqNum - fromSeqNum;
             //rexmitQueue.insert(i, region);
-            rexmitMap.insert({toSeqNum, region});
+            auto inserted = rexmitMap.insert({toSeqNum, region});
+            if (inserted.second)
+                indexRackRegion(inserted.first->second);
             //std::cout << "\n Inserting this block to scoreboard..." << endl;
             found = true;
             fromSeqNum = toSeqNum;
@@ -1673,21 +1681,20 @@ bool TcpSackRexmitQueue::checkRackLoss(TcpRack* rack, double &timeout)
             indexRackRegion(region);
     }
 
-    // Remaining time increases with transmit time, so the last eligible entry
-    // gives the same maximum timeout as Linux's full ordered traversal.
-    while (candidateEnd != m_rackTimeIndex.begin()) {
-        auto latest = std::prev(candidateEnd);
-        if (!isCurrentRackEntry(*latest)) {
-            m_rackTimeIndex.erase(latest);
-            continue;
+    // The reordering timer must fire when the EARLIEST not-yet-expired
+    // packet becomes eligible (smallest remaining). The previous code took
+    // the last entry before candidateEnd (largest remaining), which delayed
+    // loss detection under bursty loss. After the loop above, begin() is the
+    // first entry whose remaining > 0, or candidateEnd if all expired.
+    if (!m_rackTimeIndex.empty() && m_rackTimeIndex.begin() != candidateEnd) {
+        auto first = m_rackTimeIndex.begin();
+        if (isCurrentRackEntry(*first)) {
+            const Region& region = rexmitMap.find(first->endSeqNum)->second;
+            const double remaining = region.m_lastSentTime.dbl() + rack->getRtt().dbl() +
+                    rack->getReoWnd() - simTime().dbl();
+            if (remaining > 0)
+                timeout = remaining;
         }
-
-        const Region& region = rexmitMap.find(latest->endSeqNum)->second;
-        const double remaining = region.m_lastSentTime.dbl() + rack->getRtt().dbl() +
-                rack->getReoWnd() - simTime().dbl();
-        if (remaining > 0)
-            timeout = std::max(remaining, timeout);
-        break;
     }
     return markedLost;
 }

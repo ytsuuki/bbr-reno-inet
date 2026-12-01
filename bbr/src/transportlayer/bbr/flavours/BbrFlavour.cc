@@ -310,7 +310,7 @@ void BbrFlavour::updateAckAggregation()
     uint32_t expectedAcked;
     uint32_t extraAck;
     double epochProp;
-    if (!state->m_extraAckedGain || rs.m_ackedSacked <= 0 || rs.m_delivered < 0)
+    if (!state->m_extraAckedGain || rs.m_ackedSacked <= 0 || rs.m_interval <= SIMTIME_ZERO)
     {
         return;
     }
@@ -436,7 +436,7 @@ void BbrFlavour::updateRound()
         state->m_nextRoundDelivered = state->m_delivered;
         state->m_roundCount++;
         state->m_roundStart = true;
-        // A model round boundary does not end TCP loss recovery.
+        state->m_packetConservation = false;
 
         conn->emit(roundCountSignal, state->m_roundCount);
         conn->emit(nextRoundDeliveredSignal, state->m_nextRoundDelivered);
@@ -475,13 +475,34 @@ void BbrFlavour::advanceCyclePhase()
     conn->emit(pacingGainSignal, state->m_pacingGain);
 }
 
+uint32_t BbrFlavour::tsoSegsGoal()
+{
+    // Port of Linux bbr_tso_segs_goal() (net/ipv4/tcp_bbr.c, v5.13.12):
+    //   bytes = min(pacing_rate >> sk_pacing_shift, GSO_MAX_SIZE - 1 - MAX_TCP_HEADER)
+    //   segs  = max(bytes / mss, bbr_min_tso_segs())
+    // sk_pacing_shift defaults to 10, i.e. the budget is about 1 ms of data at
+    // the current pacing rate. bbr_min_tso_segs() is 1 below bbr_min_tso_rate
+    // and 2 above it, so at our rates this term is 2 segments, i.e. the
+    // quantization budget contributes 3 * 2 = 6 MSS rather than 3 * 1 = 3 MSS.
+    double interSendingTime = dynamic_cast<BbrConnection*>(conn)->getPacingRate().dbl();
+    double pacingRate = interSendingTime > 0 ? state->m_segmentSize / interSendingTime : 0;
+    const uint32_t minSegs = pacingRate < 150000.0 ? 1 : 2; // bbr_min_tso_rate = 1.2 Mbit/s
+    const uint32_t bytes = (uint32_t)(pacingRate / 1024.0); // >> sk_pacing_shift (10)
+    uint32_t segs = std::max<uint32_t>(state->m_segmentSize > 0 ? bytes / state->m_segmentSize : 1, minSegs);
+    return std::min<uint32_t>(segs, 0x7FU);
+}
+
 uint32_t BbrFlavour::inFlight(double gain)
 {
     if (state->m_minRtt == SIMTIME_MAX)
     {
         return state->m_initialCWnd;
     }
-    double quanta = 3 * state->m_sendQuantum;
+    // Linux applies bbr_quantization_budget() to the BDP-based target:
+    // cwnd += 3 * bbr_tso_segs_goal(). The ns-3 port this file came from used
+    // 3 * sendQuantum (one MSS) instead, which under-budgets the window by
+    // 3 MSS - a few percent of a 2 BDP window but negligible at 1 BDP.
+    double quanta = 3.0 * (double)tsoSegsGoal() * (double)state->m_segmentSize;
     double estimatedBdp = ((double)m_maxBwFilter.GetBest()) * state->m_minRtt.dbl();
     conn->emit(estimatedBdpSignal, estimatedBdp);
 
@@ -614,14 +635,21 @@ void BbrFlavour::enterStartup()
 
 void BbrFlavour::setPacingRate(double gain)
 {
-    uint32_t rate = (double) gain * (double) m_maxBwFilter.GetBest();
-    rate *= (1.f - state->m_pacingMargin);
-    uint32_t maxRate = 500000000; // 4Gbps
-    rate = std::min(rate, maxRate);
+    // The bandwidth filter is initialised from a 1 ms placeholder RTT until the
+    // first real RTT sample arrives, which makes it vastly too large (a 40 ms
+    // path gives a 40x error). initPacingRate() replaces it with an estimate from
+    // the real RTT, so it has to run BEFORE the rate below is derived from the
+    // filter. Previously the stale rate was used afterwards and overwrote the
+    // interval that initPacingRate() had just set, so Startup paced far too fast.
     if (!state->m_hasSeenRtt && dynamic_cast<BbrConnection*>(conn)->getMinRtt() != SIMTIME_MAX)
     {
         initPacingRate();
     }
+
+    uint32_t rate = (double) gain * (double) m_maxBwFilter.GetBest();
+    rate *= (1.f - state->m_pacingMargin);
+    uint32_t maxRate = 500000000; // 4Gbps
+    rate = std::min(rate, maxRate);
 
     //double pace = state->m_minRtt.dbl()/(((double)rate*state->m_lastRtt.dbl())/(double)state->m_segmentSize);
     double pace = (double)1/(((double)rate)/(double)state->m_segmentSize);
@@ -731,7 +759,7 @@ void BbrFlavour::initPacingRate()
 
 void BbrFlavour::updateTargetCwnd()
 {
-    state->m_targetCWnd = inFlight(state->m_cWndGain);// + ackAggregationCwnd();
+    state->m_targetCWnd = inFlight(state->m_cWndGain) + ackAggregationCwnd();
 
     EV_INFO << "updateTargetCwnd to " << state->m_targetCWnd << "\n";
     conn->emit(targetCwndSignal, state->m_targetCWnd);

@@ -135,6 +135,11 @@ class BbrFlavour : public BbrFamily
 
     virtual uint32_t inFlight(double gain);
 
+    // Linux bbr_tso_segs_goal(): how many MSS-sized segments the end
+    // systems need in flight to keep the pipe busy (about 1 ms of data at
+    // the current pacing rate, never fewer than bbr_min_tso_segs()).
+    virtual uint32_t tsoSegsGoal();
+
     virtual void enterDrain();
 
     virtual void enterProbeBW();

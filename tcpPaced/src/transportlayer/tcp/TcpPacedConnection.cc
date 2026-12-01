@@ -274,7 +274,24 @@ bool TcpPacedConnection::processAckInEstabEtc(Packet *tcpSegment, const Ptr<cons
     uint64_t previousTotalDetectedLostBytes = getTotalDetectedLostBytes();
     uint32_t priorInFlight = m_bytesInFlight;
     int payloadLength = tcpSegment->getByteLength() - B(tcpHeader->getHeaderLength()).get();
+    // Delivery timing may already have been recorded while parsing this ACK's
+    // SACK blocks (processSACKOption -> skbDelivered). Linux accumulates those
+    // samples in the ACK's rate_sample and only consumes them at tcp_rate_gen(),
+    // so keep the SACK-derived timing across the reset below. Without this, a
+    // SACK-only duplicate ACK always yields priorTime == 0 and therefore no
+    // bandwidth sample at all during loss recovery.
+    const RateSample sackRateSample = m_rateSample;
     beginRateSample();
+    if (sackRateSample.m_priorTime != 0) {
+        m_rateSample.m_priorDelivered = sackRateSample.m_priorDelivered;
+        m_rateSample.m_priorTime = sackRateSample.m_priorTime;
+        m_rateSample.m_sendElapsed = sackRateSample.m_sendElapsed;
+        m_rateSample.m_ackElapsed = sackRateSample.m_ackElapsed;
+        m_rateSample.m_txInFlight = sackRateSample.m_txInFlight;
+        m_rateSample.m_isAppLimited = sackRateSample.m_isAppLimited;
+        m_rateSample.m_lastSentTime = sackRateSample.m_lastSentTime;
+        m_rateSample.m_lastEndSeq = sackRateSample.m_lastEndSeq;
+    }
 
     TcpStateVariables *state = getState();
     if (state && state->ect) {
@@ -709,7 +726,7 @@ bool TcpPacedConnection::sendPendingData()
         if (state->lossRecovery)
             dataSent = sendDataDuringLossRecovery(congestionWindow);
         else
-            dataSent = sendDataDuringLossRecovery(congestionWindow);
+            dataSent = sendData(congestionWindow);
         newDataSent = dataSent && !nextSegSelectedRetransmission;
 
         if (dataSent) {

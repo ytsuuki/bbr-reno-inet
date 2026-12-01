@@ -92,7 +92,7 @@ struct BbrFamilyStateVariables extends TcpTahoeRenoFamilyStateVariables
     uint32_t m_extraAckedWinRttLength = 5;
     uint32_t m_extraAckedIdx = 0;
     simtime_t m_ackEpochTime = 0;
-    uint32_t m_ackEpochAckedResetThresh = 1 << 12;
+    uint32_t m_ackEpochAckedResetThresh = 1 << 20;
     uint32_t m_ackEpochAcked = 0;
     
     uint32_t m_segmentSize = 1448;
