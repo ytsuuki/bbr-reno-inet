@@ -540,6 +540,9 @@ void BbrFlavour::enterProbeBW()
     state->m_cycleIndex = GAIN_CYCLE_LENGTH - 1 - (int)dist(gen);
 
     EV_INFO   << " Entering ProbeBW.  m_pacingGain = " << state->m_pacingGain << "m_cWndGain = " << state->m_highGain << "\n";
+    // Make every run's starting gain-cycle phase explicit so experiments stay
+    // reproducible and phase sweeps can be checked against the drawn value.
+    std::cout << "BBR enterProbeBW: t=" << simTime() << " initial cycle index = " << state->m_cycleIndex << "\n";
 
     advanceCyclePhase();
 
