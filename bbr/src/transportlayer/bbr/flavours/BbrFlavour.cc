@@ -194,7 +194,13 @@ void BbrFlavour::processRexmitTimer(TcpEventCode &event) {
     conn->emit(recoveryPointSignal, state->recoveryPoint);
     conn->emit(lossRecoverySignal, state->snd_cwnd);
     dynamic_cast<TcpPacedConnection*>(conn)->cancelPaceTimer();
-    sendData(false);
+    // Retransmit the lost segment, exactly like Linux tcp_retransmit_timer()
+    // after tcp_enter_loss(). The old call sendData(false) passed a zero
+    // congestion window, so effectiveWin was always <= 0 and NOTHING was ever
+    // sent: after the first RTO the connection silently stopped transmitting
+    // (numRtos kept incrementing with zero packets on the wire) and died for
+    // the rest of the run. This is the 2-BDP collapse-phase death spiral.
+    conn->retransmitOneSegment(true);
 }
 
 void BbrFlavour::receivedDataAck(uint32_t firstSeqAcked)
