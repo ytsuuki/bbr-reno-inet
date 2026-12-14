@@ -208,7 +208,11 @@ void Bbr3Flavour::processRexmitTimer(TcpEventCode &event) {
     conn->emit(recoveryPointSignal, state->recoveryPoint);
     conn->emit(lossRecoverySignal, state->snd_cwnd);
     dynamic_cast<TcpPacedConnection*>(conn)->cancelPaceTimer();
-    sendData(false);
+    // Retransmit the lost segment, exactly like Linux tcp_retransmit_timer()
+    // after tcp_enter_loss(). The old call sendData(false) passes a zero
+    // congestion window, so effectiveWin is always <= 0 and nothing is sent:
+    // after the first RTO the connection stops transmitting and dies.
+    conn->retransmitOneSegment(true);
 }
 
 void Bbr3Flavour::receivedDataAck(uint32_t firstSeqAcked)

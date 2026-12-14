@@ -25,6 +25,7 @@ void TcpGoodputSinkAppThread::initialize(int stage) {
         goodputReceiverSignal = registerSignal("goodput");
         linkFractionSignal = registerSignal("linkFraction");
         linkCapacity = par("linkCapacity");
+        analysisStart = par("analysisStart");
         goodputTimer = new cMessage("goodputTimer");
 
         goodputInterval = par("goodputInterval");
@@ -83,10 +84,19 @@ long TcpGoodputSinkAppThread::computeGoodput(bool peerClosed) {
 
 double TcpGoodputSinkAppThread::computeCumulativeFraction()
 {
-    double elapsed = (simTime() - establishedTime).dbl();
+    // With an analysis window configured, latch the byte counter the first time
+    // we pass the window start and measure only what arrives after it.
+    if (analysisStart >= 0 && windowStartTime < 0 && simTime() >= analysisStart) {
+        windowStartTime = simTime();
+        windowStartBytes = bytesRcvd;
+    }
+
+    simtime_t from = windowStartTime >= 0 ? windowStartTime : establishedTime;
+    long base = windowStartTime >= 0 ? windowStartBytes : 0;
+    double elapsed = (simTime() - from).dbl();
     if (elapsed <= 0 || linkCapacity <= 0)
         return 0;
-    return (bytesRcvd * 8.0) / elapsed / linkCapacity;
+    return ((bytesRcvd - base) * 8.0) / elapsed / linkCapacity;
 }
 
 void TcpGoodputSinkAppThread::peerClosed() {

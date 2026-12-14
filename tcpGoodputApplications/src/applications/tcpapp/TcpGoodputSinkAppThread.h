@@ -38,6 +38,13 @@ private:
     //link fraction, so that its final value equals the exact run average.
     simtime_t establishedTime;
 
+    //Optional analysis window. When analysisStart >= 0, the link fraction is
+    //computed only from traffic that arrives after that time, which is what the
+    //paper does (a 1000 s run analysed over its final 200 s).
+    simtime_t analysisStart = -1;
+    simtime_t windowStartTime = -1;
+    long windowStartBytes = 0;
+
     //Used to pace throughput recording
     cMessage *goodputTimer;
 

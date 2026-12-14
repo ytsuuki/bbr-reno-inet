@@ -28,6 +28,11 @@ simple TcpGoodputSinkAppThread extends TcpSinkAppThread
     // Link capacity used to express the measured goodput as a fraction.
     double linkCapacity @unit(bps) = default(10Mbps);
 
+    // Start of the analysis window. Negative means "from the connection
+    // start"; set it to e.g. 800s on a 1000 s run to analyse only the final
+    // 200 s, as the paper does.
+    double analysisStart @unit(s) = default(-1s);
+
     @signal[goodput];
     @statistic[goodput](source=goodput;unit=bps; record=vector,mean,last);
 
