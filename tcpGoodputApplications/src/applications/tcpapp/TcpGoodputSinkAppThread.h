@@ -28,6 +28,16 @@ private:
     //Used to record throughput in result file
     simsignal_t goodputReceiverSignal;
 
+    //Throughput expressed as a fraction of the configured link capacity,
+    //so the share used in the paper's figure can be read straight from the
+    //result file instead of being computed by hand.
+    simsignal_t linkFractionSignal;
+    double linkCapacity = 10e6;
+
+    //Time the connection was established; the denominator of the cumulative
+    //link fraction, so that its final value equals the exact run average.
+    simtime_t establishedTime;
+
     //Used to pace throughput recording
     cMessage *goodputTimer;
 
@@ -45,6 +55,8 @@ private:
 protected:
     virtual void initialize(int stage) override;
     virtual long computeGoodput(bool peerClosed);
+    //Cumulative goodput divided by the link capacity since the connection opened.
+    virtual double computeCumulativeFraction();
     virtual void established() override;
 
     //Althout the parent class provided a timerExpired API, there was an issue with ownership of the message when calling scheduleEvent() from hostmod.

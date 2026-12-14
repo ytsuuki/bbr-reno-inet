@@ -23,6 +23,8 @@ void TcpGoodputSinkAppThread::initialize(int stage) {
 
     if (stage == INITSTAGE_LOCAL) {
         goodputReceiverSignal = registerSignal("goodput");
+        linkFractionSignal = registerSignal("linkFraction");
+        linkCapacity = par("linkCapacity");
         goodputTimer = new cMessage("goodputTimer");
 
         goodputInterval = par("goodputInterval");
@@ -39,6 +41,7 @@ void TcpGoodputSinkAppThread::handleMessage(cMessage *message) {
         double gpt = computeGoodput(false);
 
         emit(goodputReceiverSignal, gpt);
+        emit(linkFractionSignal, computeCumulativeFraction());
 
         oldLastBytesReceived = lastBytesReceived;
         lastBytesReceived = bytesRcvd;
@@ -55,6 +58,7 @@ void TcpGoodputSinkAppThread::established() {
 
     lastGoodputTime = simTime();
     oldlastGoodputTime = simTime();
+    establishedTime = simTime();
 
     EV_TRACE << "lastGoodputTime value set at: " << simTime() << std::endl;
 
@@ -77,6 +81,14 @@ long TcpGoodputSinkAppThread::computeGoodput(bool peerClosed) {
     return thr;
 }
 
+double TcpGoodputSinkAppThread::computeCumulativeFraction()
+{
+    double elapsed = (simTime() - establishedTime).dbl();
+    if (elapsed <= 0 || linkCapacity <= 0)
+        return 0;
+    return (bytesRcvd * 8.0) / elapsed / linkCapacity;
+}
+
 void TcpGoodputSinkAppThread::peerClosed() {
     TcpSinkAppThread::peerClosed();
     EV_TRACE << "Peer closed" << std::endl;
@@ -85,6 +97,7 @@ void TcpGoodputSinkAppThread::peerClosed() {
     lastGoodputTime = simTime();
 
     emit(goodputReceiverSignal, gpt);
+        emit(linkFractionSignal, computeCumulativeFraction());
     if (goodputTimer->isScheduled()) {
         cancelEvent(goodputTimer);
     }

@@ -25,6 +25,17 @@ simple TcpGoodputSinkAppThread extends TcpSinkAppThread
     @class(TcpGoodputSinkAppThread);
     double goodputInterval @unit(s) = default(0.1s);
     
+    // Link capacity used to express the measured goodput as a fraction.
+    double linkCapacity @unit(bps) = default(10Mbps);
+
     @signal[goodput];
-    @statistic[goodput](source=goodput;unit=bps; record=vector);
+    @statistic[goodput](source=goodput;unit=bps; record=vector,mean,last);
+
+    // Cumulative goodput divided by linkCapacity since the connection opened.
+    // Its final value (linkFraction:last) is exactly the quantity plotted on the
+    // y axis of the paper's figure, so it can be read straight from the result
+    // file instead of being recomputed. Do not use :mean here -- averaging the
+    // running average weights the start-up phase too heavily.
+    @signal[linkFraction];
+    @statistic[linkFraction](source=linkFraction; record=vector,last);
 }
