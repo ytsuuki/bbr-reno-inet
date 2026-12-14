@@ -3,6 +3,7 @@ import inet.node.inet.StandardHost;
 import inet.node.inet.Router;
 import ned.DatarateChannel;
 
+
 network BbrDumbbell
 {
     types:
