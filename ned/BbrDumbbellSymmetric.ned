@@ -4,7 +4,8 @@ import inet.node.inet.Router;
 import ned.DatarateChannel;
 
 
-// 旧拓扑（对称双向瓶颈，10Mbps/18ms），用于与新拓扑公平对照
+// legacy topology (symmetric bidirectional bottleneck, 10 Mbps / 18 ms),
+// kept for comparison with the new topology
 network BbrDumbbellSymmetric
 {
     types:

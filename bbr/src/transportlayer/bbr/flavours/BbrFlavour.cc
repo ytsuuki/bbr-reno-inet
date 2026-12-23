@@ -5,6 +5,7 @@
 //
 
 #include <algorithm> // min,max
+#include <cmath>
 
 #include "BbrFlavour.h"
 #include "inet/transportlayer/tcp/Tcp.h"
@@ -777,8 +778,27 @@ void BbrFlavour::initPacingRate()
 
 void BbrFlavour::updateTargetCwnd()
 {
-    state->m_targetCWnd = inFlight(state->m_cWndGain) + ackAggregationCwnd();
+    if (state->m_minRtt == SIMTIME_MAX)
+    {
+        state->m_targetCWnd = state->m_initialCWnd;
+        conn->emit(targetCwndSignal, state->m_targetCWnd);
+        return;
+    }
+    const double mss = (double)state->m_segmentSize;
+    double quanta = 3.0 * (double)tsoSegsGoal() * mss;
+    double estimatedBdp = ((double)m_maxBwFilter.GetBest()) * state->m_minRtt.dbl();
+    conn->emit(estimatedBdpSignal, estimatedBdp);
 
+    uint32_t target = (uint32_t)(std::ceil(state->m_cWndGain * estimatedBdp / mss) * mss);
+    target += ackAggregationCwnd();
+    target += (uint32_t)quanta;
+    uint32_t pkts = (target + state->m_segmentSize - 1) / state->m_segmentSize;
+    if (pkts % 2) pkts++;
+    target = pkts * state->m_segmentSize;
+    if (m_state == BbrMode_t::BBR_PROBE_BW && state->m_cycleIndex == 0)
+        target += 2 * state->m_segmentSize;
+
+    state->m_targetCWnd = target;
     EV_INFO << "updateTargetCwnd to " << state->m_targetCWnd << "\n";
     conn->emit(targetCwndSignal, state->m_targetCWnd);
 }

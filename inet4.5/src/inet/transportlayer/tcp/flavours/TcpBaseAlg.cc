@@ -31,8 +31,11 @@ namespace tcp {
 
 #define DELAYED_ACK_TIMEOUT    0.2   // 200ms (RFC 1122: MUST be less than 0.5 seconds)
 #define MAX_REXMIT_COUNT       12   // 12 retries
-#define MIN_REXMIT_TIMEOUT     1.0   // 1s
-//#define MIN_REXMIT_TIMEOUT    0.6   // 600ms (3 ticks)
+// RTO lower bound: RFC 6298 requires RTO >= 1s, but Linux's tcp_rto_min is
+// 200ms and that is what the paper's environment uses. At a 40ms RTT, INET's
+// 1s floor makes every RTO stall 25 RTTs and decimates Reno in tiny-buffer
+// competition (observed: Reno's RTO pinned at 1.000s at 1 BDP).
+#define MIN_REXMIT_TIMEOUT     0.2   // 200ms (Linux tcp_rto_min / RFC 6298 lower bound in practice)
 #define MAX_REXMIT_TIMEOUT     240   // 2 * MSL (RFC 1122)
 #define MIN_PERSIST_TIMEOUT    5   // 5s
 #define MAX_PERSIST_TIMEOUT    60   // 60s
